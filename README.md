@@ -11,7 +11,7 @@ The licence and update server for **Devixa POS** (`license.devixa.de`). Plain PH
 ## Install
 
 ```bash
-git clone … /var/www/devixa-license && cd /var/www/devixa-license
+git clone https://github.com/stoicho88/licenses-devixa-pos.git /var/www/devixa-license && cd /var/www/devixa-license
 sudo deploy/install.sh you@devixa.de      # nginx, php-fpm, migrate, keygen, admin, certbot
 ```
 
