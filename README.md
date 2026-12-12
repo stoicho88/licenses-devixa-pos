@@ -25,6 +25,10 @@ php bin/console admin:create you@devixa.de
 php -S 127.0.0.1:8080 -t public           # local
 ```
 
+### Automatic deploy
+
+Every push to `main` runs the tests, then GitHub Actions copies the code to the server with rsync. On the server it backs up the database, runs `migrate` and reloads php-fpm (`.github/workflows/deploy.yml`, `deploy/remote-deploy.sh`). `.env` and `storage/` are never touched. At the end, `install.sh` prints which secrets to set: `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`.
+
 **Back up `.env` (LICENSE_PRIVATE_KEY) and `storage/license.sqlite`.** If you lose the private key, every POS needs a new public key.
 
 Required PHP extensions: `sodium`, `pdo_sqlite` (or `pdo_mysql`), `mbstring`, `zip` (tests only).

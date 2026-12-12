@@ -1,0 +1,83 @@
+name: Test & deploy
+
+# Every push to main: tests, then rsync to the server and migrate.
+# Secrets (Settings → Secrets and variables → Actions):
+#   DEPLOY_HOST      license.devixa.de (or the server IP)
+#   DEPLOY_USER      deploy
+#   DEPLOY_SSH_KEY   private key whose .pub is in ~deploy/.ssh/authorized_keys
+#   DEPLOY_PATH      /var/www/devixa-license            (optional, this is the default)
+#   DEPLOY_PORT      22                                  (optional)
+#   DEPLOY_KNOWN_HOSTS  output of: ssh-keyscan -p 22 license.devixa.de   (recommended)
+# Variable (optional): APP_URL  https://license.devixa.de  – for the health check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: sodium, pdo_sqlite, mbstring, zip
+          coverage: none
+      - name: Lint
+        run: find src public bin tests views -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null && php -l bin/console > /dev/null
+      - name: Tests
+        run: php tests/run.php
+
+  deploy:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: production
+    env:
+      HOST: ${{ secrets.DEPLOY_HOST }}
+      USER: ${{ secrets.DEPLOY_USER }}
+      PORT: ${{ secrets.DEPLOY_PORT || '22' }}
+      APP: ${{ secrets.DEPLOY_PATH || '/var/www/devixa-license' }}
+      APP_URL: ${{ vars.APP_URL || 'https://license.devixa.de' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: SSH key
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          test -n "$HOST" && test -n "$USER" && test -n "$KEY" || { echo "::error::DEPLOY_HOST, DEPLOY_USER and DEPLOY_SSH_KEY secrets are required"; exit 1; }
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          if [ -n "$KNOWN" ]; then printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts; else ssh-keyscan -p "$PORT" "$HOST" > ~/.ssh/known_hosts; fi
+          printf 'Host target\n  HostName %s\n  User %s\n  Port %s\n  IdentityFile ~/.ssh/deploy\n  IdentitiesOnly yes\n' "$HOST" "$USER" "$PORT" > ~/.ssh/config
+
+      - name: Write version
+        run: echo "${GITHUB_SHA::7} $(date -u +%Y-%m-%dT%H:%M:%SZ)" > REVISION
+
+      - name: Upload code
+        # .env and storage/ (database, releases, sessions) live only on the server and are never touched.
+        run: >
+          rsync -rlz --delete --chmod=D2775,F664
+          --exclude='.git/' --exclude='.github/' --exclude='tests/' --exclude='.env'
+          --exclude='/storage/'
+          ./ target:"$APP"/
+
+      - name: Migrate
+        run: ssh target "bash '$APP/deploy/remote-deploy.sh' '$APP'"
+
+      - name: Health check
+        run: |
+          for i in 1 2 3 4 5; do
+            if curl -fsS "$APP_URL/up" | grep -q '"ok":true'; then echo "up"; exit 0; fi
+            sleep 3
+          done
+          echo "::error::$APP_URL/up did not answer ok"; exit 1

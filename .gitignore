@@ -3,3 +3,5 @@
 /storage/releases/*
 !/storage/releases/.gitkeep
 /storage/*.log
+REVISION
+/storage/backups/*
