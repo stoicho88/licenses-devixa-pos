@@ -42,6 +42,8 @@ final class Request
             }
         }
         $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+        // Hosts without rewrites: https://license.devixa.de/index.php/api/v1/activate works too.
+        $path = preg_replace('#^/index\.php(?=/|$)#', '', $path) ?: '/';
 
         return new self(
             strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET'),
