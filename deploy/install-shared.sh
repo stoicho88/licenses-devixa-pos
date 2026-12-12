@@ -12,7 +12,7 @@ cd "$APP"
 harden() { chmod 600 .env 2>/dev/null || true; chmod 700 storage .git 2>/dev/null || true; }
 
 echo "== PHP: $($PHP -r 'echo PHP_VERSION;')"
-$PHP -r 'exit(version_compare(PHP_VERSION, "8.2.0", ">=") ? 0 : 1);' || { echo "Нужен е PHP 8.2+. Посочете друг: bash deploy/install-shared.sh $ADMIN_EMAIL php82"; exit 1; }
+$PHP -r 'exit(version_compare(PHP_VERSION, "8.0.0", ">=") ? 0 : 1);' || { echo "Нужен е PHP 8.0+. Посочете друг: bash deploy/install-shared.sh $ADMIN_EMAIL php82"; exit 1; }
 for ext in sodium pdo_sqlite mbstring; do
   $PHP -r "exit(extension_loaded('$ext') ? 0 : 1);" || { echo "Липсва PHP разширение: $ext (включете го от панела на хостинга, PHP Selector / PHP Extensions)"; exit 1; }
 done

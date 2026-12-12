@@ -18,7 +18,7 @@ $args = array_values(array_diff($args, $flags));
 $envFile = getenv('LICENSE_ENV_FILE') ?: BASE_PATH.'/.env';
 
 function out(string $s = ''): void { fwrite(STDOUT, $s.PHP_EOL); }
-function fail(string $s): never { fwrite(STDERR, $s.PHP_EOL); exit(1); }
+function fail(string $s): void { fwrite(STDERR, $s.PHP_EOL); exit(1); }
 
 switch ($cmd) {
     case 'migrate':

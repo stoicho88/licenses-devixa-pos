@@ -13,14 +13,14 @@ final class Request
     private ?array $json = null;
 
     public function __construct(
-        public readonly string $method,
-        public readonly string $path,
-        public readonly array $query = [],
-        public readonly array $post = [],
-        public readonly array $headers = [],
-        public readonly string $body = '',
-        public readonly array $files = [],
-        public readonly string $remoteAddr = '127.0.0.1',
+        public string $method,
+        public string $path,
+        public array $query = [],
+        public array $post = [],
+        public array $headers = [],
+        public string $body = '',
+        public array $files = [],
+        public string $remoteAddr = '127.0.0.1',
     ) {
     }
 
