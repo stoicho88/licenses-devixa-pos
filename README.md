@@ -1,6 +1,6 @@
 # Devixa License Server
 
-The licence and update server for **Devixa POS** (`license.devixa.de`). Plain PHP 8.3, with no Composer and no framework. It runs on any host with PHP-FPM, the sodium extension and PDO (SQLite or MySQL).
+The licence and update server for **Devixa POS** (`license.devixa.de`). Plain PHP 8.2+, with no Composer and no framework. It runs on any host with PHP-FPM, the sodium extension and PDO (SQLite or MySQL).
 
 - **Abonamenti:** plan, functions, seats (installations) and expiry, managed by hand from the admin panel. Every extension is recorded with its amount and invoice reference.
 - **Signed keys:** Ed25519, in exactly the format `restaurant-pos` verifies (`App\Domain\License\License::verify`). The private key exists only on this server.
