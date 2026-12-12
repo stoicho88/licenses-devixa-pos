@@ -15,6 +15,8 @@ git clone https://github.com/stoicho88/licenses-devixa-pos.git /var/www/devixa-l
 sudo deploy/install.sh you@devixa.de      # nginx, php-fpm, migrate, keygen, admin, certbot
 ```
 
+**Shared hosting without sudo** (cPanel, Plesk, SuperHosting): upload or clone the code into your home folder and run `bash deploy/install-shared.sh you@devixa.de [php83]`. The script checks PHP and its extensions, creates the database, the key and the admin, then prints what to set in the hosting panel: the subdomain pointed at `public/`, SSL, cron, and the secrets for GitHub. Apache/LiteSpeed is served by the `.htaccess` files. If the panel cannot point the subdomain at `public/`, the root `.htaccess` redirects there and blocks `.env` and the database.
+
 Or step by step:
 
 ```bash

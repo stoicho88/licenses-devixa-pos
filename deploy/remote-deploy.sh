@@ -2,6 +2,7 @@
 # Runs on the server after GitHub Actions uploaded the code: DB backup → migrate → opcache reset.
 set -euo pipefail
 APP="${1:-/var/www/devixa-license}"
+PHP="${PHP_BIN:-php}"           # on shared hosting e.g. /opt/alt/php83/usr/bin/php or php83
 cd "$APP"
 chmod +x bin/console deploy/*.sh
 
@@ -14,10 +15,12 @@ if [ -f "$DB" ]; then
   ls -1t storage/backups/license-*.sqlite | tail -n +21 | xargs -r rm -f
 fi
 
-php bin/console migrate
+$PHP bin/console migrate
 
-# PHP-FPM caches code (opcache); a reload picks up the new files at once.
-# Needs in /etc/sudoers.d/devixa-license:  deploy ALL=(root) NOPASSWD: /usr/bin/systemctl reload php8.3-fpm
-sudo -n /usr/bin/systemctl reload php8.3-fpm 2>/dev/null || echo "note: php-fpm not reloaded (opcache refreshes within a few seconds)"
+# Own server: reload php-fpm so opcache picks up the new code at once (sudoers line from install.sh).
+# Shared hosting (no sudo): skipped – opcache sees the changed files within a few seconds.
+if command -v sudo >/dev/null && sudo -n /usr/bin/systemctl reload php8.3-fpm 2>/dev/null; then
+  echo "php-fpm reloaded"
+fi
 
 echo "Deployed $(cat REVISION 2>/dev/null || echo '?')"

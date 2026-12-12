@@ -3,5 +3,6 @@
 /storage/releases/*
 !/storage/releases/.gitkeep
 /storage/*.log
+!/storage/.htaccess
 REVISION
 /storage/backups/*

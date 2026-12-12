@@ -32,6 +32,10 @@ final class Request
                 $headers[strtolower(str_replace('_', '-', substr($k, 5)))] = (string) $v;
             }
         }
+        // Apache/CGI hides Authorization unless .htaccess passes it on (REDIRECT_ after a rewrite).
+        if (! isset($headers['authorization']) && ! empty($_SERVER['REDIRECT_HTTP_AUTHORIZATION'])) {
+            $headers['authorization'] = (string) $_SERVER['REDIRECT_HTTP_AUTHORIZATION'];
+        }
         foreach (['CONTENT_TYPE' => 'content-type', 'CONTENT_LENGTH' => 'content-length'] as $k => $h) {
             if (isset($_SERVER[$k])) {
                 $headers[$h] = (string) $_SERVER[$k];

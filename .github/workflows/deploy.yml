@@ -8,7 +8,9 @@ name: Test & deploy
 #   DEPLOY_PATH      /var/www/devixa-license            (optional, this is the default)
 #   DEPLOY_PORT      22                                  (optional)
 #   DEPLOY_KNOWN_HOSTS  output of: ssh-keyscan -p 22 license.devixa.de   (recommended)
-# Variable (optional): APP_URL  https://license.devixa.de  – for the health check
+# Variables (optional): APP_URL  https://license.devixa.de  – for the health check
+#                       PHP_BIN  php on the server if not "php" (shared hosting: e.g. /opt/alt/php83/usr/bin/php)
+# Shared hosting without sudo: DEPLOY_USER = your hosting user, DEPLOY_PATH = e.g. /home/<user>/devixa-license
 
 on:
   push:
@@ -46,6 +48,7 @@ jobs:
       PORT: ${{ secrets.DEPLOY_PORT || '22' }}
       APP: ${{ secrets.DEPLOY_PATH || '/var/www/devixa-license' }}
       APP_URL: ${{ vars.APP_URL || 'https://license.devixa.de' }}
+      PHP_BIN: ${{ vars.PHP_BIN || 'php' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -68,11 +71,11 @@ jobs:
         run: >
           rsync -rlz --delete --chmod=D2775,F664
           --exclude='.git/' --exclude='.github/' --exclude='tests/' --exclude='.env'
-          --exclude='/storage/'
+          --include='/storage/.htaccess' --exclude='/storage/*'
           ./ target:"$APP"/
 
       - name: Migrate
-        run: ssh target "bash '$APP/deploy/remote-deploy.sh' '$APP'"
+        run: ssh target "PHP_BIN='$PHP_BIN' bash '$APP/deploy/remote-deploy.sh' '$APP'"
 
       - name: Health check
         run: |

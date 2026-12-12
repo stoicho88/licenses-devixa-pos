@@ -1,0 +1,13 @@
+# Only if the hosting cannot point the (sub)domain at public/:
+# then the domain root is this folder and everything is sent to public/.
+Options -Indexes
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+    RewriteRule ^(?!public/)(.*)$ public/$1 [L]
+</IfModule>
+# Never serve the key, the database or the code, even without mod_rewrite.
+<FilesMatch "^(\.env.*|.*\.sqlite.*|.*\.sh|console|.*\.sql|.*\.md)$">
+    Require all denied
+</FilesMatch>
