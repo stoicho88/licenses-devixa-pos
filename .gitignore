@@ -1,0 +1,5 @@
+.env
+/storage/*.sqlite*
+/storage/releases/*
+!/storage/releases/.gitkeep
+/storage/*.log

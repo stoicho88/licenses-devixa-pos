@@ -1,0 +1,103 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+require dirname(__DIR__).'/src/bootstrap.php';
+
+use Devixa\License\Db;
+use Devixa\License\Env;
+use Devixa\License\Licenses;
+use Devixa\License\Releases;
+use Devixa\License\Signer;
+
+$args = array_slice($argv, 1);
+$cmd = array_shift($args) ?? 'help';
+$flags = array_filter($args, fn ($a) => str_starts_with($a, '--'));
+$args = array_values(array_diff($args, $flags));
+$envFile = getenv('LICENSE_ENV_FILE') ?: BASE_PATH.'/.env';
+
+function out(string $s = ''): void { fwrite(STDOUT, $s.PHP_EOL); }
+function fail(string $s): never { fwrite(STDERR, $s.PHP_EOL); exit(1); }
+
+switch ($cmd) {
+    case 'migrate':
+        $done = Db::migrate();
+        out($done ? 'Applied: '.implode(', ', $done) : 'Nothing to migrate.');
+        break;
+
+    case 'keygen':
+        if (Signer::configured() && ! in_array('--force', $flags, true)) {
+            fail("A signing key already exists. Replacing it invalidates every key issued so far.\nUse --force if you really mean it.");
+        }
+        $pair = Signer::generate();
+        Env::write($envFile, 'LICENSE_PRIVATE_KEY', $pair['private']);
+        out('Private key written to '.$envFile.' (keep a secure backup of it).');
+        out('Put this in the .env of every Devixa POS:');
+        out('LICENSE_PUBLIC_KEY='.$pair['public']);
+        break;
+
+    case 'public-key':
+        out('LICENSE_PUBLIC_KEY='.Signer::publicKey());
+        break;
+
+    case 'admin:create':
+        $email = strtolower(trim($args[0] ?? ''));
+        if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            fail('Usage: php bin/console admin:create email@example.com [password]');
+        }
+        $password = $args[1] ?? '';
+        if ($password === '') {
+            $password = rtrim(strtr(base64_encode(random_bytes(12)), '+/', 'xy'), '=');
+            out('Generated password: '.$password);
+        }
+        if (strlen($password) < 10) {
+            fail('Password must be at least 10 characters.');
+        }
+        $hash = password_hash($password, PASSWORD_DEFAULT);
+        if (Db::value('SELECT id FROM admins WHERE email = ?', [$email])) {
+            Db::run('UPDATE admins SET password_hash = ? WHERE email = ?', [$hash, $email]);
+            out('Password updated for '.$email);
+        } else {
+            Db::insert('admins', ['email' => $email, 'name' => '', 'password_hash' => $hash, 'created_at' => Db::now()]);
+            out('Admin created: '.$email);
+        }
+        break;
+
+    case 'release:add':
+        $path = $args[0] ?? '';
+        if (! is_file($path)) {
+            fail('Usage: php bin/console release:add path/devixa-pos-1.2.3.zip [version] [notes] [--publish]');
+        }
+        $version = $args[1] ?? (preg_match('/(\d+\.\d+\.\d+[0-9A-Za-z.\-+]*)\.zip$/', basename($path), $m) ? $m[1] : '');
+        try {
+            Releases::add($path, $version, $args[2] ?? '', in_array('--publish', $flags, true));
+        } catch (InvalidArgumentException|RuntimeException $e) {
+            fail($e->getMessage());
+        }
+        out('Release '.$version.' added'.(in_array('--publish', $flags, true) ? ' and published.' : ' (hidden – publish it in the admin panel).'));
+        break;
+
+    case 'license:offline-key':
+        [$lid, $installId] = [(int) ($args[0] ?? 0), strtolower($args[1] ?? '')];
+        $license = Licenses::find($lid) ?? fail('Usage: php bin/console license:offline-key <license id> <install id>');
+        out(Licenses::issueKey($license, $installId, true)['key']);
+        break;
+
+    case 'cleanup':
+        // Old rate-limit windows and refresh events older than a year.
+        Db::run('DELETE FROM rate_limits WHERE window_start < ?', [time() - 86400]);
+        $n = Db::run("DELETE FROM events WHERE type IN ('refreshed', 'update_check') AND created_at < ?", [gmdate('Y-m-d H:i:s', time() - 365 * 86400)]);
+        out('Removed '.$n.' old events.');
+        break;
+
+    default:
+        out('Devixa License Server');
+        out('  migrate                                  create / update the database');
+        out('  keygen [--force]                         create the Ed25519 signing key (.env)');
+        out('  public-key                               print LICENSE_PUBLIC_KEY for the POS');
+        out('  admin:create <email> [password]          add an admin or reset a password');
+        out('  release:add <zip> [version] [notes] [--publish]');
+        out('  license:offline-key <license id> <install id>');
+        out('  cleanup                                  prune old log rows (daily cron)');
+}
