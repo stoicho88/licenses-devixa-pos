@@ -7,6 +7,9 @@ Options -Indexes
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
     RewriteRule ^(?!public/)(.*)$ public/$1 [L]
 </IfModule>
+# The repository metadata is never served.
+RedirectMatch 404 (^|/)\.git(/|$)
+
 # Never serve the key, the database or the code, even without mod_rewrite.
 <FilesMatch "^(\.env.*|.*\.sqlite.*|.*\.sh|console|.*\.sql|.*\.md)$">
     Require all denied

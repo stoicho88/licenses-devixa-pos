@@ -5,6 +5,7 @@ APP="${1:-/var/www/devixa-license}"
 PHP="${PHP_BIN:-php}"           # on shared hosting e.g. /opt/alt/php83/usr/bin/php or php83
 cd "$APP"
 chmod +x bin/console deploy/*.sh
+chmod 600 .env 2>/dev/null || true; chmod 700 storage .git 2>/dev/null || true
 
 # Copy of the SQLite database before migrating (last 20 kept).
 DB="storage/license.sqlite"

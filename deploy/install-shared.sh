@@ -7,12 +7,9 @@ ADMIN_EMAIL="${1:?admin email}"
 PHP="${2:-${PHP_BIN:-php}}"
 APP="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$APP"
-case "$APP" in
-  */public_html/*|*/www/*|*/htdocs/*|*/httpdocs/*)
-    echo "ВНИМАНИЕ: $APP е в уеб папката. Ако сървърът не чете .htaccess, .env (частният ключ) и базата се виждат отвън."
-    echo "Преместете го извън нея, напр.: mv \"$APP\" ~/licenses-devixa-pos, и в уеб папката оставете само връзка към public/."
-    exit 1 ;;
-esac
+# Inside public_html is fine: the (sub)domain points at public/, .htaccess blocks the rest,
+# and the secrets are readable only by this user (PHP runs as it, Apache static files do not).
+harden() { chmod 600 .env 2>/dev/null || true; chmod 700 storage .git 2>/dev/null || true; }
 
 echo "== PHP: $($PHP -r 'echo PHP_VERSION;')"
 $PHP -r 'exit(version_compare(PHP_VERSION, "8.2.0", ">=") ? 0 : 1);' || { echo "Нужен е PHP 8.2+. Посочете друг: bash deploy/install-shared.sh $ADMIN_EMAIL php82"; exit 1; }
@@ -21,20 +18,20 @@ for ext in sodium pdo_sqlite mbstring; do
 done
 
 mkdir -p storage/releases storage/backups
-chmod 700 storage
 [ -f .env ] || cp .env.example .env
-chmod 600 .env
+harden
 sed -i 's/^TRUSTED_PROXIES=.*/TRUSTED_PROXIES=/' .env
 $PHP bin/console migrate
 grep -q '^LICENSE_PRIVATE_KEY=.\+' .env || $PHP bin/console keygen
 $PHP bin/console admin:create "$ADMIN_EMAIL"
+harden
 
 mkdir -p ~/.ssh && chmod 700 ~/.ssh && touch ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys
 
 cat <<EOT
 
 Готово в $APP. Остава в панела на хостинга:
-  1. Поддомейн license.devixa.de с папка (document root): $APP/public
+  1. Поддомейн license.devixa.de с папка (document root): $APP/public   ← задължително public/
      Ако панелът не позволява public/, насочете го към $APP – .htaccess пренасочва и пази .env и базата.
   2. SSL (Let's Encrypt) за поддомейна.
   3. Cron, веднъж на ден:  $PHP $APP/bin/console cleanup
