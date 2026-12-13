@@ -27,6 +27,10 @@ php bin/console admin:create you@devixa.de
 php -S 127.0.0.1:8080 -t public           # local
 ```
 
+### Local test on Windows
+
+Download the code (`git clone` or **Code → Download ZIP**) and double-click **`deploy\windows\start.bat`**. On first run it downloads PHP 8.3 into `runtime\` (nothing is installed in the system), creates the database, the key and an admin (`admin@devixa.local`, the password is printed), starts the server at `http://127.0.0.1:8080` and opens the panel. On later runs it only starts the server. `test.bat` runs the tests. `start.bat -Reset` starts over with an empty database. If PHP does not start, install the [Visual C++ Redistributable x64](https://aka.ms/vs/17/release/vc_redist.x64.exe).
+
 ### Automatic deploy
 
 Every push to `main` runs the tests, then GitHub Actions copies the code to the server with rsync. On the server it backs up the database, runs `migrate` and reloads php-fpm (`.github/workflows/deploy.yml`, `deploy/remote-deploy.sh`). `.env` and `storage/` are never touched. At the end, `install.sh` prints which secrets to set: `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`.

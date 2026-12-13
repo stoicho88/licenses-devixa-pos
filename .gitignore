@@ -6,3 +6,4 @@
 !/storage/.htaccess
 REVISION
 /storage/backups/*
+/runtime/
