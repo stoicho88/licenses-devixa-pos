@@ -136,6 +136,35 @@ final class ApiController
     }
 
     /**
+     * GET, Authorization: Bearer <key>, X-Install-Id → средата на POS (FrankenPHP + PHP). Както агента – за всяка валидна
+     * инсталация, не само с „updates“: това е застраховка за работата на касата, не нова функционалност.
+     */
+    public function runtimeLatest(Request $r): Response
+    {
+        $this->limit($r, 'update', 120, 3600);
+        Licenses::authorizeAgent($this->key($r), $this->installId($r), '', $r->ip());
+        $release = Releases::latest('runtime');
+        if ($release === null) {
+            throw new ApiError(404, 'Още няма публикувана среда на POS.', 'no_release');
+        }
+
+        return $this->manifest($release, 'runtime');
+    }
+
+    public function runtimeDownload(Request $r): Response
+    {
+        $this->limit($r, 'download', 20, 3600);
+        [$license, $installation] = Licenses::authorizeAgent($this->key($r), $this->installId($r), '', $r->ip());
+        $release = Releases::find($r->params['version'], 'runtime');
+        if ($release === null || ! is_file(Releases::path($release))) {
+            throw new ApiError(404, 'Няма такава версия.', 'no_release');
+        }
+        Events::log('update_download', (int) $license['id'], (int) $installation['id'], ['product' => 'runtime', 'version' => $release['version']], $r->ip());
+
+        return Response::download(Releases::path($release), $release['filename']);
+    }
+
+    /**
      * POST multipart {product, version, notes?, publish?, urgent?, file}, Authorization: Bearer RELEASE_TOKEN (.env) –
      * publish-release.sh от restaurant-pos след сглобяване, без админ панела.
      */

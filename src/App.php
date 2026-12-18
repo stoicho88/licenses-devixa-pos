@@ -22,6 +22,8 @@ final class App
         ['GET', '/api/pos/download/{version}', [ApiController::class, 'download']],
         ['GET', '/api/agent/latest', [ApiController::class, 'agentLatest']],
         ['GET', '/api/agent/download/{version}', [ApiController::class, 'agentDownload']],
+        ['GET', '/api/runtime/latest', [ApiController::class, 'runtimeLatest']],
+        ['GET', '/api/runtime/download/{version}', [ApiController::class, 'runtimeDownload']],
         ['POST', '/api/v1/releases', [ApiController::class, 'releaseUpload']],
 
         ['GET', '/', [AdminController::class, 'home']],

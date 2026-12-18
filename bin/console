@@ -103,7 +103,7 @@ switch ($cmd) {
         out('  keygen [--force]                         create the Ed25519 signing key (.env)');
         out('  public-key                               print LICENSE_PUBLIC_KEY for the POS');
         out('  admin:create <email> [password]          add an admin or reset a password');
-        out('  release:add <zip|exe> [version] [notes] [--product=pos|agent] [--publish] [--urgent]');
+        out('  release:add <zip|exe> [version] [notes] [--product=pos|runtime|agent] [--publish] [--urgent]');
         out('  license:offline-key <license id> <install id>');
         out('  cleanup                                  prune old log rows (daily cron)');
 }
