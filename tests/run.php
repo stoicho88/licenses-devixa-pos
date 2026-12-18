@@ -272,6 +272,55 @@ test('duplicate release version is refused', function () use ($zip) {
     }
 });
 
+test('agent releases: separate from POS, any valid installation, urgent flag, version recorded', function () use ($tmp, $lid, $install, &$key) {
+    $exe = $tmp.'/ErpNetFiscalAgent-Setup-1.5.0.exe';
+    file_put_contents($exe, "MZ\x90\x00fake installer");
+    $h = ['Authorization' => 'Bearer '.$key, 'X-Install-Id' => $install, 'X-Agent-Version' => '1.4.0'];
+    [$status] = api('GET', '/api/agent/latest', [], $h);
+    check($status === 404, 'no agent release yet');
+    try {
+        Releases::add($tmp.'/devixa-pos-1.2.0.zip', '9.9.9', '', true, false, 'agent');
+        check(false, 'a zip is not an agent installer');
+    } catch (InvalidArgumentException $e) {
+        check(str_contains($e->getMessage(), '.exe'));
+    }
+    Releases::add($exe, '1.5.0', 'Агент', true, false, 'agent', true);
+    // без „updates“ в абонамента агентът пак се обновява (поправките стигат до всички обекти)
+    Db::update('licenses', $lid, ['features' => json_encode(['table_calls'])]);
+    [$status, $body] = api('GET', '/api/agent/latest', [], $h);
+    check($status === 200 && $body['version'] === '1.5.0' && $body['product'] === 'agent' && $body['urgent'] === true, "status $status");
+    check($body['url'] === 'https://license.devixa.de/api/agent/download/1.5.0');
+    check(Db::value('SELECT agent_version FROM installations WHERE install_id = ?', [$install]) === '1.4.0');
+    [$status, , $res] = api('GET', '/api/agent/download/1.5.0', [], $h);
+    check($status === 200 && $res->file !== null);
+    [, $body] = api('GET', '/api/pos/latest', [], $h);
+    check(($body['error'] ?? '') === 'feature_missing', 'POS updates still need the subscription');
+    Db::update('licenses', $lid, ['features' => json_encode(['table_calls', 'qr_orders', 'backups', 'updates'])]);
+    [, $body] = api('GET', '/api/pos/latest', [], $h);
+    check($body['version'] === '1.10.0' && $body['urgent'] === false, 'the POS manifest is not the agent one');
+});
+
+test('publish API: RELEASE_TOKEN, product, publish + urgent', function () use ($tmp) {
+    $upload = function (string $token, array $post) use ($tmp) {
+        $file = $tmp.'/up-'.uniqid().'.zip';
+        copy($tmp.'/devixa-pos-1.2.0.zip', $file);
+        $res = (new App())->handle(new Request('POST', '/api/v1/releases', [], $post, ['authorization' => 'Bearer '.$token], '',
+            ['file' => ['tmp_name' => $file, 'name' => 'devixa-pos.zip', 'error' => UPLOAD_ERR_OK, 'size' => filesize($file)]], '10.0.0.5'));
+
+        return [$res->status, json_decode($res->body, true)];
+    };
+    [$status] = $upload('anything', ['product' => 'pos', 'version' => '1.20.0']);
+    check($status === 401, 'no RELEASE_TOKEN on the server → refused');
+    Env::set('RELEASE_TOKEN', str_repeat('r', 40));
+    [$status] = $upload('wrong-token-wrong-token-wrong-token-xx', ['product' => 'pos', 'version' => '1.20.0']);
+    check($status === 401);
+    [$status, $body] = $upload(str_repeat('r', 40), ['product' => 'pos', 'version' => '1.20.0', 'notes' => 'от CI', 'publish' => '1', 'urgent' => '1']);
+    check($status === 200 && $body['published'] === true && $body['urgent'] === true && $body['product'] === 'pos', "status $status");
+    check(Releases::latest('pos')['version'] === '1.20.0');
+    [$status, $body] = $upload(str_repeat('r', 40), ['product' => 'pos', 'version' => '1.20.0']);
+    check($status === 422 && str_contains($body['message'] ?? '', 'вече'), 'duplicate');
+});
+
 test('deactivate frees the seat; old key then gets 410', function () use ($license, $install, $install2, $lid, &$key) {
     [$status] = api('POST', '/api/v1/deactivate', ['install_id' => $install], ['Authorization' => 'Bearer '.$key]);
     check($status === 200);

@@ -27,6 +27,7 @@ final class Events
         'refused' => 'Отказ',
         'update_check' => 'Проверка за обновяване',
         'update_download' => 'Сваляне на обновяване',
+        'release_uploaded' => 'Качена версия (publish-release.sh)',
         'created' => 'Създаден',
         'edited' => 'Редактиран',
         'extended' => 'Удължен',
