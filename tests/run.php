@@ -226,8 +226,30 @@ echo "\nUpdates (agent)\n";
 $zip = $tmp.'/devixa-pos-1.2.0.zip';
 $z = new ZipArchive();
 $z->open($zip, ZipArchive::CREATE);
-$z->addFromString('app/VERSION', '1.2.0');
+$z->addFromString('VERSION', '1.2.0');
+$z->addFromString('artisan', '<?php');
 $z->close();
+$rtZip = $tmp.'/runtime-src.zip';
+$z = new ZipArchive();
+$z->open($rtZip, ZipArchive::CREATE);
+foreach (['frankenphp.exe', 'php.exe', 'DEVIXA_RUNTIME.json'] as $f) {
+    $z->addFromString($f, 'x');
+}
+$z->close();
+$badZip = $tmp.'/devixa-pos-setup-in-zip.zip';
+$z = new ZipArchive();
+$z->open($badZip, ZipArchive::CREATE);
+$z->addFromString('DevixaPOS-Setup-1.118.0.exe', 'MZ');
+$z->close();
+
+test('a zipped installer is refused as a POS release (it has no artisan)', function () use ($badZip) {
+    try {
+        Releases::add($badZip, '1.118.0', '', true);
+        check(false, 'accepted');
+    } catch (InvalidArgumentException $e) {
+        check(str_contains($e->getMessage(), 'artisan') && str_contains($e->getMessage(), 'инсталаторът'), $e->getMessage());
+    }
+});
 
 test('no release yet → 404', function () use ($install, &$key) {
     [$status, $body] = api('GET', '/api/pos/latest', [], ['Authorization' => 'Bearer '.$key, 'X-Install-Id' => $install]);
@@ -311,7 +333,13 @@ test('runtime releases: zip only, any valid installation, own manifest and downl
         check(str_contains($e->getMessage(), 'zip'));
     }
     $zip = $tmp.'/devixa-runtime-1.13.0.zip';
-    copy($tmp.'/devixa-pos-1.2.0.zip', $zip);
+    copy($tmp.'/runtime-src.zip', $zip);
+    try {
+        Releases::add($tmp.'/devixa-pos-1.2.0.zip', '1.12.0', '', true, false, 'runtime');
+        check(false, 'a POS zip is not a runtime');
+    } catch (InvalidArgumentException $e) {
+        check(str_contains($e->getMessage(), 'frankenphp.exe'));
+    }
     Releases::add($zip, '1.13.0', 'PHP 8.5', true, false, 'runtime');
     Db::update('licenses', $lid, ['features' => json_encode(['table_calls'])]);   // и без „updates“
     [$status, $body] = api('GET', '/api/runtime/latest', [], $h);
