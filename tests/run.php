@@ -300,6 +300,32 @@ test('agent releases: separate from POS, any valid installation, urgent flag, ve
     check($body['version'] === '1.10.0' && $body['urgent'] === false, 'the POS manifest is not the agent one');
 });
 
+test('runtime releases: zip only, any valid installation, own manifest and download', function () use ($tmp, $lid, $install, &$key) {
+    $h = ['Authorization' => 'Bearer '.$key, 'X-Install-Id' => $install];
+    [$status] = api('GET', '/api/runtime/latest', [], $h);
+    check($status === 404, 'no runtime yet');
+    try {
+        Releases::add($tmp.'/ErpNetFiscalAgent-Setup-1.5.0.exe', '1.13.0', '', true, false, 'runtime');
+        check(false, 'an exe is not a runtime');
+    } catch (InvalidArgumentException $e) {
+        check(str_contains($e->getMessage(), 'zip'));
+    }
+    $zip = $tmp.'/devixa-runtime-1.13.0.zip';
+    copy($tmp.'/devixa-pos-1.2.0.zip', $zip);
+    Releases::add($zip, '1.13.0', 'PHP 8.5', true, false, 'runtime');
+    Db::update('licenses', $lid, ['features' => json_encode(['table_calls'])]);   // и без „updates“
+    [$status, $body] = api('GET', '/api/runtime/latest', [], $h);
+    check($status === 200 && $body['product'] === 'runtime' && $body['version'] === '1.13.0', "status $status");
+    check($body['url'] === 'https://license.devixa.de/api/runtime/download/1.13.0');
+    [$status, , $res] = api('GET', '/api/runtime/download/1.13.0', [], $h);
+    check($status === 200 && $res->file !== null && str_ends_with($res->file, 'devixa-runtime-1.13.0.zip'));
+    [$status] = api('GET', '/api/runtime/download/1.13.0', [], ['Authorization' => 'Bearer nope', 'X-Install-Id' => $install]);
+    check($status >= 400, 'a bad key gets nothing');
+    Db::update('licenses', $lid, ['features' => json_encode(['table_calls', 'qr_orders', 'backups', 'updates'])]);
+    [, $body] = api('GET', '/api/pos/latest', [], $h);
+    check($body['product'] === 'pos', 'POS manifest unchanged');
+});
+
 test('publish API: RELEASE_TOKEN, product, publish + urgent', function () use ($tmp) {
     $upload = function (string $token, array $post) use ($tmp) {
         $file = $tmp.'/up-'.uniqid().'.zip';

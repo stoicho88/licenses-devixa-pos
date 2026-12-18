@@ -30,7 +30,8 @@ final class Releases
         return version_compare(preg_replace('/[-+].*$/', '', $a), preg_replace('/[-+].*$/', '', $b));
     }
 
-    public const PRODUCTS = ['pos' => 'Devixa POS', 'agent' => 'Windows агент'];
+    /** runtime = средата на POS за Windows (FrankenPHP + PHP), обновява се отделно от кода, без преинсталиране */
+    public const PRODUCTS = ['pos' => 'Devixa POS', 'runtime' => 'Среда на POS (PHP)', 'agent' => 'Windows агент'];
 
     public static function validProduct(string $product): bool
     {
@@ -52,13 +53,17 @@ final class Releases
             throw new \InvalidArgumentException('Версия '.$version.' вече е качена');
         }
         $head = (string) file_get_contents($sourcePath, false, null, 0, 4);
-        if ($product === 'pos' && $head !== "PK\x03\x04") {
+        if (in_array($product, ['pos', 'runtime'], true) && $head !== "PK\x03\x04") {
             throw new \InvalidArgumentException('Файлът не е zip архив');
         }
         if ($product === 'agent' && substr($head, 0, 2) !== 'MZ') {
             throw new \InvalidArgumentException('Файлът не е Windows инсталатор (.exe)');
         }
-        $filename = $product === 'pos' ? 'devixa-pos-'.$version.'.zip' : 'ErpNetFiscalAgent-Setup-'.$version.'.exe';
+        $filename = match ($product) {
+            'pos' => 'devixa-pos-'.$version.'.zip',
+            'runtime' => 'devixa-runtime-'.$version.'.zip',
+            default => 'ErpNetFiscalAgent-Setup-'.$version.'.exe',
+        };
         $dest = self::dir().'/'.$filename;
         $ok = $isUpload ? move_uploaded_file($sourcePath, $dest) : copy($sourcePath, $dest);
         if (! $ok && $isUpload) {

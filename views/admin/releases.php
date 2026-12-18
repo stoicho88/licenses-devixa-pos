@@ -1,10 +1,10 @@
-<h1>Версии: POS и Windows агент</h1>
+<h1>Версии: POS, среда (PHP) и Windows агент</h1>
 <section class="card">
   <h2>Качи нова версия</h2>
   <form method="post" action="/admin/releases" enctype="multipart/form-data" class="inline-form">
     <?= csrf_field() ?>
     <label>Продукт<select name="product"><?php foreach (\Devixa\License\Releases::PRODUCTS as $key => $label): ?><option value="<?= e($key) ?>"><?= e($label) ?></option><?php endforeach ?></select></label>
-    <label>Файл (POS: <code>devixa-pos-*.zip</code>, агент: <code>ErpNetFiscalAgent-Setup-*.exe</code>)<input type="file" name="zip" accept=".zip,.exe" required></label>
+    <label>Файл (POS: <code>devixa-pos-*.zip</code>, среда: <code>devixa-runtime-*.zip</code>, агент: <code>ErpNetFiscalAgent-Setup-*.exe</code>)<input type="file" name="zip" accept=".zip,.exe" required></label>
     <label>Версия<input name="version" placeholder="от името на файла" size="12"></label>
     <label class="grow">Какво ново<input name="notes"></label>
     <label class="check"><input type="checkbox" name="publish" value="1"> Публикувай веднага</label>
@@ -12,7 +12,7 @@
     <button class="primary">Качи</button>
   </form>
   <p class="muted small">Агентите на обектите проверяват на всеки час и инсталират новата версия сами – нощем (03:00–05:00),
-    а спешните веднага. При грешка POS се връща на старата версия. Лимит за качване: <?= e($maxUpload) ?>.
+    а спешните веднага. При грешка POS се връща на старата версия. Средата (FrankenPHP + PHP) се сменя само ако инсталираният POS я поддържа. Лимит за качване: <?= e($maxUpload) ?>.
     От сглобяването: <code>./build-windows.sh windows --publish</code> (restaurant-pos) или
     <code>php bin/console release:add файл [версия] [бележки] --product=agent --publish --urgent</code></p>
 </section>
