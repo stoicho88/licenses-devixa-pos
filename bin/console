@@ -69,9 +69,15 @@ switch ($cmd) {
         if (! is_file($path)) {
             fail('Usage: php bin/console release:add path/devixa-pos-1.2.3.zip [version] [notes] [--publish]');
         }
-        $version = $args[1] ?? (preg_match('/(\d+\.\d+\.\d+[0-9A-Za-z.\-+]*)\.zip$/', basename($path), $m) ? $m[1] : '');
+        $version = $args[1] ?? (preg_match('/(\d+\.\d+\.\d+[0-9A-Za-z.\-+]*)\.(zip|exe)$/', basename($path), $m) ? $m[1] : '');
         try {
-            Releases::add($path, $version, $args[2] ?? '', in_array('--publish', $flags, true));
+            $product = 'pos';
+            foreach ($flags as $f) {
+                if (str_starts_with($f, '--product=')) {
+                    $product = substr($f, 10);
+                }
+            }
+            Releases::add($path, $version, $args[2] ?? '', in_array('--publish', $flags, true), false, $product, in_array('--urgent', $flags, true));
         } catch (InvalidArgumentException|RuntimeException $e) {
             fail($e->getMessage());
         }
@@ -97,7 +103,7 @@ switch ($cmd) {
         out('  keygen [--force]                         create the Ed25519 signing key (.env)');
         out('  public-key                               print LICENSE_PUBLIC_KEY for the POS');
         out('  admin:create <email> [password]          add an admin or reset a password');
-        out('  release:add <zip> [version] [notes] [--publish]');
+        out('  release:add <zip|exe> [version] [notes] [--product=pos|agent] [--publish] [--urgent]');
         out('  license:offline-key <license id> <install id>');
         out('  cleanup                                  prune old log rows (daily cron)');
 }

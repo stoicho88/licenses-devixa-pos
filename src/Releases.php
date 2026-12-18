@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Devixa\License;
 
-/** POS release zips (from deploy/build-release.sh in restaurant-pos), served only to paid installations. */
+/**
+ * Releases served to the installations: the POS zip (deploy/build-release.sh in restaurant-pos, paid updates)
+ * and the Windows agent installer (ErpNetFiscalAgent-Setup-*.exe, any valid installation).
+ */
 final class Releases
 {
     public static function dir(): string
@@ -27,21 +30,35 @@ final class Releases
         return version_compare(preg_replace('/[-+].*$/', '', $a), preg_replace('/[-+].*$/', '', $b));
     }
 
+    public const PRODUCTS = ['pos' => 'Devixa POS', 'agent' => 'Windows агент'];
+
+    public static function validProduct(string $product): bool
+    {
+        return isset(self::PRODUCTS[$product]);
+    }
+
     /** Copies (or moves an upload) into storage and records it. */
-    public static function add(string $sourcePath, string $version, string $notes = '', bool $publish = false, bool $isUpload = false): int
+    public static function add(string $sourcePath, string $version, string $notes = '', bool $publish = false, bool $isUpload = false,
+        string $product = 'pos', bool $urgent = false): int
     {
         $version = ltrim(trim($version), 'vV');
+        if (! self::validProduct($product)) {
+            throw new \InvalidArgumentException('Непознат продукт: '.$product);
+        }
         if (! self::validVersion($version)) {
             throw new \InvalidArgumentException('Версията трябва да е като 1.2.3');
         }
-        if (Db::value("SELECT 1 FROM releases WHERE product = 'pos' AND version = ?", [$version])) {
+        if (Db::value('SELECT 1 FROM releases WHERE product = ? AND version = ?', [$product, $version])) {
             throw new \InvalidArgumentException('Версия '.$version.' вече е качена');
         }
         $head = (string) file_get_contents($sourcePath, false, null, 0, 4);
-        if ($head !== "PK\x03\x04") {
+        if ($product === 'pos' && $head !== "PK\x03\x04") {
             throw new \InvalidArgumentException('Файлът не е zip архив');
         }
-        $filename = 'devixa-pos-'.$version.'.zip';
+        if ($product === 'agent' && substr($head, 0, 2) !== 'MZ') {
+            throw new \InvalidArgumentException('Файлът не е Windows инсталатор (.exe)');
+        }
+        $filename = $product === 'pos' ? 'devixa-pos-'.$version.'.zip' : 'ErpNetFiscalAgent-Setup-'.$version.'.exe';
         $dest = self::dir().'/'.$filename;
         $ok = $isUpload ? move_uploaded_file($sourcePath, $dest) : copy($sourcePath, $dest);
         if (! $ok && $isUpload) {
@@ -52,23 +69,23 @@ final class Releases
         }
 
         return Db::insert('releases', [
-            'product' => 'pos', 'version' => $version, 'filename' => $filename,
+            'product' => $product, 'version' => $version, 'filename' => $filename,
             'sha256' => hash_file('sha256', $dest), 'size' => filesize($dest), 'notes' => $notes,
-            'published' => $publish ? 1 : 0, 'created_at' => Db::now(),
+            'published' => $publish ? 1 : 0, 'urgent' => $urgent ? 1 : 0, 'created_at' => Db::now(),
         ]);
     }
 
-    public static function latest(): ?array
+    public static function latest(string $product = 'pos'): ?array
     {
-        $rows = Db::all("SELECT * FROM releases WHERE product = 'pos' AND published = 1");
+        $rows = Db::all('SELECT * FROM releases WHERE product = ? AND published = 1', [$product]);
         usort($rows, fn ($a, $b) => self::compare($b['version'], $a['version']));
 
         return $rows[0] ?? null;
     }
 
-    public static function find(string $version): ?array
+    public static function find(string $version, string $product = 'pos'): ?array
     {
-        return Db::one("SELECT * FROM releases WHERE product = 'pos' AND version = ? AND published = 1", [$version]);
+        return Db::one('SELECT * FROM releases WHERE product = ? AND version = ? AND published = 1', [$product, $version]);
     }
 
     public static function path(array $release): string

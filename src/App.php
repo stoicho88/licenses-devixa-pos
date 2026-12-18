@@ -20,6 +20,9 @@ final class App
         ['POST', '/api/v1/deactivate', [ApiController::class, 'deactivate']],
         ['GET', '/api/pos/latest', [ApiController::class, 'latest']],
         ['GET', '/api/pos/download/{version}', [ApiController::class, 'download']],
+        ['GET', '/api/agent/latest', [ApiController::class, 'agentLatest']],
+        ['GET', '/api/agent/download/{version}', [ApiController::class, 'agentDownload']],
+        ['POST', '/api/v1/releases', [ApiController::class, 'releaseUpload']],
 
         ['GET', '/', [AdminController::class, 'home']],
         ['GET', '/admin/login', [AdminController::class, 'loginForm']],
@@ -46,6 +49,7 @@ final class App
         ['GET', '/admin/releases', [AdminController::class, 'releases']],
         ['POST', '/admin/releases', [AdminController::class, 'releaseUpload']],
         ['POST', '/admin/releases/{id}/publish', [AdminController::class, 'releasePublish']],
+        ['POST', '/admin/releases/{id}/urgent', [AdminController::class, 'releaseUrgent']],
         ['POST', '/admin/releases/{id}/delete', [AdminController::class, 'releaseDelete']],
         ['GET', '/admin/settings', [AdminController::class, 'settings']],
         ['POST', '/admin/settings/password', [AdminController::class, 'password']],

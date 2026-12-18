@@ -298,4 +298,17 @@ final class Licenses
 
         return [$license, $installation];
     }
+
+    /** The Windows agent's own updates: any valid installation (fixes reach every site), not only paid updates. */
+    public static function authorizeAgent(string $key, string $installId, string $agentVersion, string $ip): array
+    {
+        [$license, $installation] = self::resolveKey($key, $installId, $ip);
+        $fields = ['ip' => $ip, 'last_seen_at' => Db::now()];
+        if ($agentVersion !== '' && strlen($agentVersion) <= 32) {
+            $fields['agent_version'] = $agentVersion;
+        }
+        Db::update('installations', (int) $installation['id'], $fields);
+
+        return [$license, $installation];
+    }
 }

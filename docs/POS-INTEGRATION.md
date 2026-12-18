@@ -114,3 +114,17 @@ Schedule::command('license:refresh')->dailyAt('04:'.str_pad((string) random_int(
 `windows-agent/app/pos_update.py` праща `Authorization: Bearer <license.key>` и `X-Install-Id: <license.install_id>`. Затова `AgentController::hello` трябва да връща в `license` и `key` (стойността на `license_key`), и `install_id`. Сега `array_intersect_key` ги изрязва. Агентът е на машината на ресторанта и ключът не е тайна за този клиент: той е подписан и вързан за тази инсталация.
 
 URL-ът в агента вече е правилен: `https://license.devixa.de/api/pos/latest`.
+
+
+## Автоматични обновявания (Windows агентът)
+
+Агентът на всеки обект (Windows услуга) проверява на всеки час:
+
+- `GET /api/pos/latest` – Devixa POS (само с „updates“ в абонамента);
+- `GET /api/agent/latest` – самият агент (всяка валидна инсталация; заглавие `X-Agent-Version` → колона „агент“ в инсталациите).
+
+Отговор: `{product, version, url, sha256, size, notes, urgent, published_at}`. Обикновените версии се инсталират в нощния
+прозорец на агента (по подразбиране 03:00–05:00), спешните (`urgent`) – веднага. POS при грешка се връща на старата версия.
+
+Публикуване от сглобяването: `POST /api/v1/releases` (multipart: `product`=pos|agent, `version`, `notes`, `publish`=1,
+`urgent`=1, `file`), `Authorization: Bearer RELEASE_TOKEN`. В restaurant-pos: `./build-windows.sh windows --publish`.

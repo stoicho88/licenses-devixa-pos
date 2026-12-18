@@ -381,9 +381,10 @@ final class AdminController
         if ($res = $this->auth($r)) {
             return $res;
         }
-        $rows = Db::all("SELECT r.*, (SELECT COUNT(*) FROM installations i WHERE i.released_at IS NULL AND i.pos_version = r.version) AS installs
-            FROM releases r WHERE r.product = 'pos'");
-        usort($rows, fn ($a, $b) => Releases::compare($b['version'], $a['version']));
+        $rows = Db::all("SELECT r.*, (SELECT COUNT(*) FROM installations i WHERE i.released_at IS NULL
+                AND ((r.product = 'pos' AND i.pos_version = r.version) OR (r.product = 'agent' AND i.agent_version = r.version))) AS installs
+            FROM releases r");
+        usort($rows, fn ($a, $b) => strcmp($b['product'], $a['product']) ?: Releases::compare($b['version'], $a['version']));
 
         return $this->view('releases', ['rows' => $rows, 'maxUpload' => ini_get('upload_max_filesize')]);
     }
@@ -398,11 +399,12 @@ final class AdminController
             return $this->back('/admin/releases', 'Файлът не е качен (проверете upload_max_filesize / post_max_size).', 'error');
         }
         $version = (string) ($r->post['version'] ?? '');
-        if ($version === '' && preg_match('/(\d+\.\d+\.\d+[0-9A-Za-z.\-+]*)\.zip$/', (string) $file['name'], $m)) {
+        if ($version === '' && preg_match('/(\d+\.\d+\.\d+[0-9A-Za-z.\-+]*)\.(zip|exe)$/', (string) $file['name'], $m)) {
             $version = $m[1];
         }
         try {
-            Releases::add($file['tmp_name'], $version, trim((string) ($r->post['notes'] ?? '')), ! empty($r->post['publish']), true);
+            Releases::add($file['tmp_name'], $version, trim((string) ($r->post['notes'] ?? '')), ! empty($r->post['publish']), true,
+                (string) ($r->post['product'] ?? 'pos'), ! empty($r->post['urgent']));
         } catch (\InvalidArgumentException|\RuntimeException $e) {
             return $this->back('/admin/releases', $e->getMessage(), 'error');
         }
@@ -418,6 +420,18 @@ final class AdminController
         Db::update('releases', $this->id($r), ['published' => ! empty($r->post['published']) ? 1 : 0]);
 
         return $this->back('/admin/releases', ! empty($r->post['published']) ? 'Публикувана – агентите ще я видят.' : 'Скрита от агентите.');
+    }
+
+    public function releaseUrgent(Request $r): Response
+    {
+        if ($res = $this->auth($r)) {
+            return $res;
+        }
+        Db::update('releases', $this->id($r), ['urgent' => ! empty($r->post['urgent']) ? 1 : 0]);
+
+        return $this->back('/admin/releases', ! empty($r->post['urgent'])
+            ? 'Спешна – агентите я инсталират при следващата проверка (до час), не нощем.'
+            : 'Обикновена – агентите я инсталират в нощния прозорец.');
     }
 
     public function releaseDelete(Request $r): Response
