@@ -135,4 +135,46 @@ final class Db
 
         return $applied;
     }
+
+    /**
+     * Без конзола (качване през файловия мениджър на хостинга): новите migrations/*.sql се прилагат при първата
+     * заявка. Бърза проверка по броя файлове (storage/.migrations); само един процес мигрира (flock);
+     * SQLite базата се копира в storage/backups преди това.
+     */
+    public static function migrateIfNeeded(): void
+    {
+        $files = glob(BASE_PATH.'/migrations/*.sql') ?: [];
+        $marker = BASE_PATH.'/storage/.migrations';
+        $want = count($files).':'.basename((string) end($files));
+        if (@file_get_contents($marker) === $want) {
+            return;
+        }
+        $lock = fopen(BASE_PATH.'/storage/.migrate.lock', 'c');
+        if ($lock === false || ! flock($lock, LOCK_EX)) {
+            return;
+        }
+        try {
+            if (@file_get_contents($marker) === $want) {
+                return;
+            }
+            $dsn = Env::get('DB_DSN', 'sqlite:'.BASE_PATH.'/storage/license.sqlite');
+            $pending = self::driver() === 'sqlite' && str_starts_with($dsn, 'sqlite:') && is_file(substr($dsn, 7));
+            if ($pending) {
+                $done = [];
+                try {
+                    $done = array_column(self::all('SELECT name FROM migrations'), 'name');
+                } catch (\Throwable) {
+                }
+                if (array_diff(array_map('basename', $files), $done) !== []) {
+                    @mkdir(BASE_PATH.'/storage/backups', 0700, true);
+                    @copy(substr($dsn, 7), BASE_PATH.'/storage/backups/license-'.gmdate('Ymd-His').'-before-migrate.sqlite');
+                }
+            }
+            self::migrate();
+            @file_put_contents($marker, $want);
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
+    }
 }

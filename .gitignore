@@ -7,3 +7,5 @@
 REVISION
 /storage/backups/*
 /runtime/
+/storage/.migrations
+/storage/.migrate.lock

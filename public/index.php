@@ -9,4 +9,7 @@ if (PHP_SAPI === 'cli-server' && is_file(__DIR__.parse_url($_SERVER['REQUEST_URI
     return false;
 }
 
+// Нови миграции след качване на кода без конзола (cPanel/файлов мениджър) – само веднъж
+Devixa\License\Db::migrateIfNeeded();
+
 (new Devixa\License\App())->handle(Devixa\License\Http\Request::fromGlobals())->send();

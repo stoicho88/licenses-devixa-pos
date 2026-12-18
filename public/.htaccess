@@ -10,3 +10,10 @@ Options -Indexes
 <FilesMatch "^\.">
     Require all denied
 </FilesMatch>
+
+# Apache с mod_php: качване на големи версии (при PHP-FPM важи .user.ini)
+<IfModule mod_php.c>
+    php_value upload_max_filesize 300M
+    php_value post_max_size 310M
+    php_value max_execution_time 300
+</IfModule>
